@@ -6,7 +6,7 @@ import { openContextMenu } from '../lib/contextMenu';
 import { useRelativeTime } from '../lib/hooks';
 import { openUrl, wantsBackground } from '../lib/open';
 import { Favicon } from './Favicon';
-import { Refresh } from './Icons';
+import { GitHubMark, Refresh } from './Icons';
 import { Section } from './Section';
 
 interface Props {
@@ -87,6 +87,7 @@ export function PRSection({ windowId, collapsed, onToggle }: Props) {
   return (
     <Section
       title="Pull Requests"
+      icon={<GitHubMark />}
       count={review.length + mine.length}
       countAlert={review.length + mine.length > 0}
       collapsed={collapsed}

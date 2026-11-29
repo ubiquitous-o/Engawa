@@ -16,7 +16,7 @@ import { BookmarkTree } from './components/BookmarkTree';
 import { ContextMenuHost } from './components/ContextMenu';
 import { Favorites } from './components/Favorites';
 import { FolderPicker } from './components/FolderPicker';
-import { Gear, Plus } from './components/Icons';
+import { BookmarkMark, Gear, Plus } from './components/Icons';
 import { NowPlaying } from './components/NowPlaying';
 import { PRSection } from './components/PRSection';
 import { SearchBox } from './components/SearchBox';
@@ -203,6 +203,7 @@ export function App() {
             )}
             <Section
               title="Bookmarks"
+              icon={<BookmarkMark />}
               collapsed={collapsed.has('bookmarks')}
               onToggle={() => toggleSection('bookmarks')}
               actions={

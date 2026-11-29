@@ -197,6 +197,13 @@ input {
   background: var(--hover);
   color: var(--fg);
 }
+.section-icon {
+  display: inline-flex;
+}
+.section-icon svg {
+  width: 14px;
+  height: 14px;
+}
 .section-count {
   font-weight: 500;
   color: var(--fg-faint);

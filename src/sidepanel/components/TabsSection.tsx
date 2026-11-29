@@ -8,7 +8,7 @@ import { useChromeEvents, type BookmarkNode } from '../lib/hooks';
 import { leaveViaPip } from '../lib/pip';
 import { getVivaldiTiles, onVivaldiTilesChanged, pruneVivaldiTiles, splitKeyOf, unsplitTab, type VivaldiTiles } from '../lib/split';
 import { Favicon } from './Favicon';
-import { Audio, Chevron, Close, Muted, Pin } from './Icons';
+import { Audio, Chevron, Close, Muted, Pin, TabsMark } from './Icons';
 import { Section } from './Section';
 
 const TAB_EVENTS = [
@@ -159,7 +159,7 @@ export function TabsSection({ favoritesFolders, windowId, collapsed, onToggle }:
   };
 
   return (
-    <Section title="Tabs" count={visible.length} collapsed={collapsed} onToggle={onToggle}>
+    <Section title="Tabs" icon={<TabsMark />} count={visible.length} collapsed={collapsed} onToggle={onToggle}>
       {blocks.map((b) =>
         b.kind === 'tab' ? (
           renderTab(b.tab)
