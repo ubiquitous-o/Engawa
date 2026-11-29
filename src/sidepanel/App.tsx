@@ -4,6 +4,7 @@ import { applyTheme } from '@shared/theme';
 import { send } from '@shared/messages';
 import { normalizeUrl } from '@shared/url';
 import { installPointerDrag, setOutsideDropHandler, setOutsideHoverHandler } from './lib/dnd';
+import { ZoomBadge } from './components/ZoomBadge';
 import { NEW_FOLDER_EVENT, NOTICE_EVENT } from './lib/notice';
 import { probeVivaldiTiling, splitTabs, verticalSplitPossible, type SplitSide } from './lib/split';
 import { installKeyboard } from './lib/keyboard';
@@ -240,6 +241,7 @@ export function App() {
           </div>
         </div>
       )}
+      <ZoomBadge windowId={windowId} />
       <ContextMenuHost />
     </div>
   );

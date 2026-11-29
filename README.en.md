@@ -69,6 +69,7 @@ To release, bump `version` in `package.json` and push a `v`-prefixed tag; GitHub
 | `Enter` | Open / toggle folder |
 | `←` `→` | Collapse / expand folder |
 | `Esc` | Clear search |
+| Change the page zoom (Cmd + / Cmd − / Cmd 0) | The zoom level (`110%`, for example) appears briefly at the top right of the panel. Zoom is remembered per site, so it also appears when you move to a site with a different zoom level |
 
 Tabs that belong to a favorite do not appear in the "Tabs" list, just like pinned tabs in Arc. The tile's mark is the only indicator.
 
