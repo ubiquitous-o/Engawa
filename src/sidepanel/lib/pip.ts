@@ -16,6 +16,12 @@ export async function leaveViaPip(windowId: number | undefined, goingToTabId?: n
       // （失敗の見分けが確実でなく、出ても利用者にできることが無いため）
       // 一度開いてから閉じた場合（すぐ Meet に戻った、自分で閉じた）は失敗ではない
       const opened = status.includes('open=true') || status.includes('opened-by=');
+      // 直近の経過を残す。設定画面のいちばん下に出る（小窓が開かない、真っ白になる、を調べる手がかり）
+      void chrome.storage.local.get('meetPipLog').then((r) => {
+        const lines = (r.meetPipLog as string[] | undefined) ?? [];
+        lines.push(`${new Date().toLocaleString()} ${result}; ${status}`);
+        return chrome.storage.local.set({ meetPipLog: lines.slice(-8) });
+      });
       // 会議に入っていない Meet のページ（待合室、トップ、退出後）には小窓にするものが無い。失敗ではない
       const nothingToShow = status.includes('handler=no') && status.includes('no-video');
       // 切り替えてすぐ Meet に戻ったので途中でやめた。これも失敗ではない

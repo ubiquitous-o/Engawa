@@ -119,6 +119,41 @@ Chrome pops Meet out into a picture-in-picture window when you leave its tab and
 - This uses the `scripting` permission and access to `meet.google.com`; no other site is touched
 - After updating the extension, reload any open Meet tab once
 
+### The picture-in-picture log (when the window does not open or stays blank)
+
+Each attempt to open the window leaves one line, shown at the bottom of the options page under "Meet picture-in-picture log". It is the evidence to look at when the window does not open, or opens blank.
+
+**When a line is written**
+
+- When you are on the Meet tab and switch to (or open) another tab from the Engawa panel. Ctrl+Tab with focus in the panel counts too
+- One line per attempt, written 4 seconds after the switch
+- Not written: when you are not on Meet, when the window is already open, when you press Ctrl+Tab with focus in the Meet page (the window opens, but the panel is not involved), or when you switch by any means other than Engawa
+
+**Where and how much**
+
+- Only the last 8 lines; older ones are dropped
+- Kept in this browser only (`meetPipLog` in `chrome.storage.local`). Not synced, never sent anywhere
+- Counts and states only. No meeting name, participants or URL
+
+**How to read it** (main fields)
+
+| Field | Meaning |
+| --- | --- |
+| `pip-body=2c/16v/1904x1155` | What is in the window: 2 children of body, 16 videos, window size. `0c` means blank |
+| `pretending=yes` | Whether the "pretend to be hidden" state is still on |
+| `timeline= t500:2c/36h/+3448-11 …` | At 0.5 / 1.5 / 3.5 s after starting: children of body / children of head / elements added and removed so far |
+| `pip=…raf:111/main1…` | How many times requestAnimationFrame fired in 3.6 s, in the window / in the Meet page itself. Near 0 for the page means Vivaldi has stopped frames for the background tab |
+| `bridged=369` | Callbacks run from the window's frames in place of the stalled ones (total since the Meet tab was loaded) |
+| `asked=…` `requests=1` | The options Meet asked for, and how many times it asked |
+| `errors=[…]` | Errors in the Meet page and the window during the first 3.8 s (up to 6) |
+| `open=true kind=document` | Whether the window is open after 4 s, and which kind (`document` is Meet's own window, `video` is the single-video fallback) |
+| `activation=true/true` | Whether there was user activation when starting / after 4 s |
+| `steps: … opened-by=pretend-hidden open-ms=78` | The steps tried, which one opened the window, and how long it took (ms) |
+
+The detailed measurements (element counts, frame counts, error capture) run only for 3.8 s after an attempt starts. Otherwise they do nothing.
+
+**Why the window can be blank, and what Engawa does**: Vivaldi does not mark a background tab as hidden, yet it can stop its animation frames (seen in a meeting with many participants). Meet schedules the work that fills the window on those frames, so without them the window stays blank. While the window is open, Engawa runs the Meet page's scheduled callbacks from the window's own frames. To do that it wraps the Meet page's `requestAnimationFrame` from the start (normally it just passes calls through to the browser).
+
 ## Appearance
 
 The "Background" card in the options page builds an Arc-style background.

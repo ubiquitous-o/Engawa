@@ -95,6 +95,14 @@ function Options() {
   const [saved, setSaved] = useState(0);
   const [folders, setFolders] = useState<FolderOption[]>([]);
   const [bookmarkRoot, setBookmarkRoot] = useState<string>('');
+  // Meet の小窓の直近の経過。調べものの手がかり
+  const [pipLog, setPipLog] = useState<string[]>([]);
+  useEffect(() => {
+    const load = () => void chrome.storage.local.get('meetPipLog').then((r) => setPipLog((r.meetPipLog as string[] | undefined) ?? []));
+    load();
+    const t = setInterval(load, 2000);
+    return () => clearInterval(t);
+  }, []);
   const [spotifyId, setSpotifyId] = useState('');
   const [spotifyOn, setSpotifyOn] = useState(false);
   const [spotifyMsg, setSpotifyMsg] = useState<{ cls: string; text: string } | null>(null);
@@ -576,6 +584,14 @@ function Options() {
           In the panel: <b>/</b> search, <b>↑↓</b> move, <b>Enter</b> open, <b>←→</b> expand/collapse folder, <b>Esc</b> clear search
         </div>
       </div>
+
+      {pipLog.length > 0 && (
+        <div class="card">
+          <h2>Meet picture-in-picture log</h2>
+          <p class="hint">The last few attempts to open the Meet mini window. Useful when it does not open or stays blank.</p>
+          <pre style="font-size:11px;white-space:pre-wrap;word-break:break-all;margin:0">{pipLog.join('\n\n')}</pre>
+        </div>
+      )}
 
       {saved > 0 && <div class="saved" key={saved}>Saved</div>}
     </div>
