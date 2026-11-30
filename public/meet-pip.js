@@ -43,7 +43,12 @@
     proto.requestWindow = async function (options) {
       const opts = { ...(options || {}) };
       try {
-        asked = JSON.stringify(options || {}).slice(0, 160);
+        // 項目の名前と、数の値だけを残す（文字の値は残さない）
+        asked = Object.keys(options || {})
+          .sort()
+          .slice(0, 8)
+          .map((k) => (typeof options[k] === 'number' || typeof options[k] === 'boolean' ? `${k}:${options[k]}` : k))
+          .join(',');
       } catch (_) {
         asked = 'unreadable';
       }
@@ -146,7 +151,8 @@
   };
 
   const isOpen = () => !!(docPip() || document.pictureInPictureElement);
-  const message = (e) => (e && e.message ? e.message : String(e));
+  // 記録に残すのはエラーの種類の名前だけ（NotAllowedError など）。文章は残さない
+  const errorName = (e) => (e && typeof e.name === 'string' ? e.name.slice(0, 40) : e === undefined ? 'unknown' : typeof e);
   // 直近の open() の経過。status() で Engawa に返す
   let last = 'idle';
   let activationAtOpen = 'unknown';
@@ -165,7 +171,7 @@
       await handler({ action: 'enterpictureinpicture' });
       last += ` ${label}=resolved`;
     } catch (e) {
-      last += ` ${label}=error:${message(e)}`;
+      last += ` ${label}=error:${errorName(e)}`;
     }
   };
 
@@ -267,7 +273,7 @@
       await video.requestPictureInPicture();
       last += ' video=resolved opened-by=video';
     } catch (e) {
-      last += ` video=error:${message(e)}`;
+      last += ` video=error:${errorName(e)}`;
     }
   };
 
@@ -281,19 +287,21 @@
   let pipInfo = '';
   let watching = false;
   const errors = [];
-  const noteError = (m) => {
+  // 残すのは「どこで」「どの種類のエラーか」だけ。エラーの文章は残さない
+  // （Meet が書き出す文章には、会議や参加者にかかわる内容が混ざりうるため）
+  const noteError = (where, err) => {
     if (!watching) return;
-    errors.push(String(m).replace(/\s+/g, ' ').slice(0, 140));
+    errors.push(`${where}:${errorName(err)}`);
     if (errors.length > 6) errors.shift();
   };
-  window.addEventListener('error', (e) => noteError(`error:${e.message}`));
-  window.addEventListener('unhandledrejection', (e) => noteError(`rejection:${message(e.reason)}`));
-  // Meet は失敗を自分で捕まえて console に書くことが多いので、調べているあいだだけ写しを取る（元の出力はそのまま通す）
+  window.addEventListener('error', (e) => noteError('error', e.error));
+  window.addEventListener('unhandledrejection', (e) => noteError('rejection', e.reason));
+  // Meet は失敗を自分で捕まえて console に書くことが多いので、調べているあいだだけ「書かれた」ことを数える（元の出力はそのまま通す）
   for (const level of ['error', 'warn']) {
     const original = console[level];
     console[level] = function (...args) {
       try {
-        if (watching) noteError(`${level}:${args.map((a) => (a && a.message ? a.message : typeof a === 'string' ? a : Object.prototype.toString.call(a))).join(' ')}`);
+        if (watching) noteError(`console-${level}`, args.find((a) => a instanceof Error));
       } catch (_) {
         // 写しが取れなくても元の出力は通す
       }
@@ -318,9 +326,9 @@
             removed += m.removedNodes.length;
           }
         }).observe(w.document, { childList: true, subtree: true });
-        w.addEventListener('error', (e) => noteError(`pip-error:${e.message}`));
+        w.addEventListener('error', (e) => noteError('pip-error', e.error));
       } catch (e) {
-        noteError(`observe:${message(e)}`);
+        noteError('observe', e);
       }
     };
     const poll = setInterval(observe, 50);
@@ -359,7 +367,7 @@
         const loaded = links.filter((l) => l.sheet).length;
         pipInfo = `vis:${d.visibilityState},focus:${d.hasFocus()},ready:${d.readyState},raf:${pipRaf}/main${mainRaf},links:${loaded}/${links.length},styles:${d.querySelectorAll('style').length},fonts:${d.fonts ? d.fonts.status : '?'},body-attrs:${d.body.attributes.length},html-class:${(d.documentElement.className || '').length}`;
       } catch (e) {
-        pipInfo = `error:${message(e)}`;
+        pipInfo = `error:${errorName(e)}`;
       }
     }, 3600);
     for (const ms of [500, 1500, 3500]) {
@@ -421,7 +429,7 @@
         const w = docPip();
         if (w) body = `${w.document.body.childElementCount}c/${w.document.querySelectorAll('video').length}v/${w.innerWidth}x${w.innerHeight}`;
       } catch (e) {
-        body = `error:${message(e)}`;
+        body = `error:${errorName(e)}`;
       }
       return `pip-body=${body} pretending=${stopPretending ? 'yes' : 'no'} timeline=${diag} pip=${pipInfo} bridged=${bridged} asked=${asked} requests=${requestCount} errors=[${errors.join(' | ')}] open=${isOpen()} kind=${kind} handler=${handler ? 'yes' : 'no'} activation=${activationAtOpen}/${nowActive} ${last} videos=${videos} hidden=${document.hidden} key-opens=${keyOpens}`;
     },

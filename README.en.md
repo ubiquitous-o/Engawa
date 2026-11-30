@@ -133,7 +133,7 @@ Each attempt to open the window leaves one line, shown at the bottom of the opti
 
 - Only the last 8 lines; older ones are dropped
 - Kept in this browser only (`meetPipLog` in `chrome.storage.local`). Not synced, never sent anywhere
-- Counts and states only. No meeting name, participants or URL
+- Counts, states and error type names only. Text written by the Meet page is never copied, so no meeting name, participants or URL
 
 **How to read it** (main fields)
 
@@ -144,13 +144,13 @@ Each attempt to open the window leaves one line, shown at the bottom of the opti
 | `timeline= t500:2c/36h/+3448-11 …` | At 0.5 / 1.5 / 3.5 s after starting: children of body / children of head / elements added and removed so far |
 | `pip=…raf:111/main1…` | How many times requestAnimationFrame fired in 3.6 s, in the window / in the Meet page itself. Near 0 for the page means Vivaldi has stopped frames for the background tab |
 | `bridged=369` | Callbacks run from the window's frames in place of the stalled ones (total since the Meet tab was loaded) |
-| `asked=…` `requests=1` | The options Meet asked for, and how many times it asked |
-| `errors=[…]` | Errors in the Meet page and the window during the first 3.8 s (up to 6) |
+| `asked=height:528,width:300` `requests=1` | The options Meet asked for (option names and numeric values only), and how many times it asked |
+| `errors=[…]` | Errors in the Meet page and the window during the first 3.8 s (up to 6). Only where and which kind (`error:TypeError`, `console-warn:unknown`, …); the message text is never kept |
 | `open=true kind=document` | Whether the window is open after 4 s, and which kind (`document` is Meet's own window, `video` is the single-video fallback) |
 | `activation=true/true` | Whether there was user activation when starting / after 4 s |
 | `steps: … opened-by=pretend-hidden open-ms=78` | The steps tried, which one opened the window, and how long it took (ms) |
 
-The detailed measurements (element counts, frame counts, error capture) run only for 3.8 s after an attempt starts. Otherwise they do nothing.
+The detailed measurements (element counts, frame counts, error counting) run only for 3.8 s after an attempt starts. Otherwise they do nothing.
 
 **Why the window can be blank, and what Engawa does**: Vivaldi does not mark a background tab as hidden, yet it can stop its animation frames (seen in a meeting with many participants). Meet schedules the work that fills the window on those frames, so without them the window stays blank. While the window is open, Engawa runs the Meet page's scheduled callbacks from the window's own frames. To do that it wraps the Meet page's `requestAnimationFrame` from the start (normally it just passes calls through to the browser).
 
