@@ -6,7 +6,7 @@ import { openContextMenu } from '../lib/contextMenu';
 import { addToFavoritesItems } from '../lib/favMenu';
 import { useChromeEvents, type BookmarkNode } from '../lib/hooks';
 import { leaveViaPip } from '../lib/pip';
-import { getVivaldiTiles, onVivaldiTilesChanged, pruneVivaldiTiles, splitKeyOf, unsplitTab, type VivaldiTiles } from '../lib/split';
+import { getVivaldiTiles, onVivaldiTilesChanged, pruneVivaldiTiles, reconcileVivaldiTiles, splitKeyOf, unsplitTab, type VivaldiTiles } from '../lib/split';
 import { Favicon } from './Favicon';
 import { Audio, Chevron, Close, Muted, Pin, TabsMark } from './Icons';
 import { Section } from './Section';
@@ -59,6 +59,13 @@ export function TabsSection({ favoritesFolders, windowId, collapsed, onToggle }:
     load();
     return onVivaldiTilesChanged(load);
   }, []);
+  // Vivaldi 側でタイルを解除されても通知は来ない。タイルがある間だけ、ときどき確かめる
+  const hasVivTiles = Object.keys(vivTiles).length > 0;
+  useEffect(() => {
+    if (!hasVivTiles) return;
+    const timer = setInterval(() => void reconcileVivaldiTiles(), 1000);
+    return () => clearInterval(timer);
+  }, [hasVivTiles]);
 
 
   const reload = useCallback(() => {

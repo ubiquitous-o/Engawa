@@ -31,8 +31,18 @@ export function verticalSplitPossible(): boolean {
 const NONE = -1;
 const KEY_TILES = 'vivaldiTiles';
 
-/** 自分で作った Vivaldi のタイル。タブ ID → タイル ID と相手のタブ ID。 */
-export type VivaldiTiles = Record<string, { id: string; peer: number }>;
+/**
+ * 自分で作った Vivaldi のタイル。タブ ID → タイル ID と相手のタブ ID。
+ * layout と share は、Vivaldi 側で解除されたことに気づくための手がかり。
+ * share は並べた直後の「ウィンドウに対するページの幅（上下なら高さ）の割合」。測れなければ無い。
+ */
+export type VivaldiTiles = Record<string, { id: string; peer: number; layout?: 'row' | 'column'; share?: number }>;
+
+// 解除されたとみなす伸び。半々のタイルは解除で約 2 倍、7:3 の広い側でも約 1.4 倍になる。
+// パネルの開閉でページが広がる分（1.2〜1.3 倍）とは取り違えない値にする。
+const UNTILED_GROWTH = 1.4;
+// 並べてから大きさを測るまでの待ち。Vivaldi が並べ終わるのを待つ。
+const MEASURE_DELAY_MS = 700;
 
 export async function getVivaldiTiles(): Promise<VivaldiTiles> {
   const r = await chrome.storage.session.get(KEY_TILES);
@@ -107,10 +117,56 @@ async function tileVivaldi(firstId: number, secondId: number, layout: 'row' | 'c
   vivaldiTiling = true;
   await patchVivData(secondId, tiling(1));
   const tiles = await getVivaldiTiles();
-  tiles[firstId] = { id, peer: secondId };
-  tiles[secondId] = { id, peer: firstId };
+  tiles[firstId] = { id, peer: secondId, layout };
+  tiles[secondId] = { id, peer: firstId, layout };
   await setVivaldiTiles(tiles);
+  setTimeout(() => void measureVivaldiTile(id), MEASURE_DELAY_MS);
   return true;
+}
+
+/** ウィンドウに対するページの幅（上下のタイルなら高さ）の割合。測れなければ null。 */
+async function shareOf(tab: chrome.tabs.Tab, layout: 'row' | 'column'): Promise<number | null> {
+  const win = await chrome.windows.get(tab.windowId).catch(() => null);
+  const page = layout === 'row' ? tab.width : tab.height;
+  const whole = layout === 'row' ? win?.width : win?.height;
+  return page && whole ? page / whole : null;
+}
+
+/** 並べ終わった頃の大きさを覚える。あとで「広がった＝解除された」と気づくための基準。 */
+async function measureVivaldiTile(tileId: string): Promise<void> {
+  const tiles = await getVivaldiTiles();
+  let changed = false;
+  for (const [key, v] of Object.entries(tiles)) {
+    if (v.id !== tileId || !v.layout) continue;
+    const tab = await chrome.tabs.get(Number(key)).catch(() => null);
+    const share = tab ? await shareOf(tab, v.layout) : null;
+    if (share === null) continue;
+    v.share = share;
+    changed = true;
+  }
+  if (changed) await setVivaldiTiles(tiles);
+}
+
+/**
+ * Vivaldi 側（タイルの上の「タイルを解除」など）で解かれたタイルの記録を捨てる。
+ * Vivaldi はタイルの状態を拡張に見せないので、表示中のタブが並べた直後より大きく広がったことで気づく。
+ * 記録を捨てるだけで、Vivaldi には何も書かない（見立てが外れても、画面のタイルは壊さない）。
+ */
+export async function reconcileVivaldiTiles(): Promise<void> {
+  const tiles = await getVivaldiTiles();
+  let changed = false;
+  for (const [key, v] of Object.entries(tiles)) {
+    if (!tiles[key] || !v.layout) continue;
+    const tab = await chrome.tabs.get(Number(key)).catch(() => null);
+    if (!tab) continue;
+    const now = await shareOf(tab, v.layout);
+    if (!tab.active || v.share === undefined || now === null) continue;
+    if (now < v.share * UNTILED_GROWTH) continue;
+    delete tiles[key];
+    delete tiles[v.peer];
+    changed = true;
+  }
+  if (changed) await setVivaldiTiles(tiles);
 }
 
 /** 一覧で「分割中」と見せるためのキー。Chrome の Split View か、自分で作った Vivaldi のタイル。なければ null。 */
