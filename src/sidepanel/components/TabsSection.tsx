@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import { send } from '@shared/messages';
 import { hostOf, localLabel } from '@shared/url';
-import { endDrag, startDrag } from '../lib/dnd';
+import { currentDrag, dropPositionFor, endDrag, startDrag, type DropPosition } from '../lib/dnd';
 import { openContextMenu } from '../lib/contextMenu';
 import { addToFavoritesItems } from '../lib/favMenu';
-import { useChromeEvents, type BookmarkNode } from '../lib/hooks';
+import { useChromeEvents, useDragPayload, type BookmarkNode } from '../lib/hooks';
 import { leaveViaPip } from '../lib/pip';
 import { getVivaldiTiles, onVivaldiTilesChanged, pruneVivaldiTiles, reconcileVivaldiTiles, splitKeyOf, unsplitTab, type VivaldiTiles } from '../lib/split';
 import { Favicon } from './Favicon';
 import { Audio, Chevron, Close, Muted, Pin, TabsMark } from './Icons';
 import { Section } from './Section';
+import { moveTab } from '../lib/tabMove';
 
 const TAB_EVENTS = [
   chrome.tabs.onCreated,
@@ -54,6 +55,13 @@ export function TabsSection({ favoritesFolders, windowId, collapsed, onToggle }:
   const [favTabIds, setFavTabIds] = useState<Set<number>>(new Set());
   // 自分で作った Vivaldi のタイル（Vivaldi はタイル情報を拡張に見せないので、こちらで覚えている分）
   const [vivTiles, setVivTiles] = useState<VivaldiTiles>({});
+  // 並べ替えのドラッグ中、挿入位置を見せる行。key はタブ ID か、グループの見出しなら `g${id}`
+  const [drop, setDrop] = useState<{ key: string; pos: DropPosition } | null>(null);
+  const dragPayload = useDragPayload();
+  const draggingTabId = dragPayload?.kind === 'tab' ? dragPayload.tabId : null;
+  useEffect(() => {
+    if (draggingTabId === null) setDrop(null);
+  }, [draggingTabId]);
   useEffect(() => {
     const load = () => void getVivaldiTiles().then(setVivTiles);
     load();
@@ -108,6 +116,18 @@ export function TabsSection({ favoritesFolders, windowId, collapsed, onToggle }:
     if (tab.id !== undefined) void chrome.tabs.remove(tab.id);
   };
 
+  /** いまドラッグ中のタブ ID。タブ以外（ブックマークなど）や、自分自身の上なら null。 */
+  const draggedTabOver = (selfId?: number): number | null => {
+    const p = currentDrag();
+    if (p?.kind !== 'tab' || p.tabId < 0 || p.tabId === selfId) return null;
+    return p.tabId;
+  };
+  const markDrop = (key: string, pos: DropPosition) => setDrop((prev) => (prev?.key === key && prev.pos === pos ? prev : { key, pos }));
+  const clearDrop = (e: DragEvent, key: string) => {
+    if (drop?.key === key && !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) setDrop(null);
+  };
+  const runMove = (p: Promise<void>) => void p.catch((err) => console.warn('[engawa] tab move failed', err));
+
   const renderTab = (tab: chrome.tabs.Tab) => {
     const url = tab.url ?? tab.pendingUrl ?? '';
     const title = tab.title || hostOf(url) || 'New tab';
@@ -116,7 +136,9 @@ export function TabsSection({ favoritesFolders, windowId, collapsed, onToggle }:
     return (
       <div
         key={tab.id}
-        class={`row ${tab.active ? 'active-tab' : ''} ${split ? 'in-split' : ''}`}
+        class={`row ${tab.active ? 'active-tab' : ''} ${split ? 'in-split' : ''} ${draggingTabId === tab.id ? 'dragging' : ''} ${
+          drop?.key === String(tab.id) ? `drop-${drop.pos}` : ''
+        }`}
         role="button"
         tabIndex={-1}
         data-nav
@@ -127,7 +149,25 @@ export function TabsSection({ favoritesFolders, windowId, collapsed, onToggle }:
           if (e.button === 1) close(tab);
         }}
         onDragStart={(e) => startDrag(e, { kind: 'tab', tabId: tab.id ?? -1, url, title })}
-        onDragEnd={endDrag}
+        onDragEnd={() => {
+          setDrop(null);
+          endDrag();
+        }}
+        onDragOver={(e) => {
+          if (draggedTabOver(tab.id) === null) return;
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+          markDrop(String(tab.id), dropPositionFor(e, e.currentTarget as HTMLElement, false));
+        }}
+        onDragLeave={(e) => clearDrop(e, String(tab.id))}
+        onDrop={(e) => {
+          const dragId = draggedTabOver(tab.id);
+          setDrop(null);
+          if (dragId === null || tab.id === undefined) return;
+          e.preventDefault();
+          const pos = dropPositionFor(e, e.currentTarget as HTMLElement, false);
+          runMove(moveTab(dragId, tab.id, pos === 'before' ? 'before' : 'after'));
+        }}
         onContextMenu={(e) =>
           openContextMenu(e, [
             ...addToFavoritesItems(favoritesFolders, { title, url }, !/^https?:/.test(url)),
@@ -177,11 +217,31 @@ export function TabsSection({ favoritesFolders, windowId, collapsed, onToggle }:
             style={{ '--group-color': GROUP_COLORS[b.group.color] ?? '#8a8f98' } as Record<string, string>}
           >
             <div
-              class="tab-group-head"
+              class={`tab-group-head ${drop?.key === `g${b.group.id}` ? `drop-${drop.pos}` : ''}`}
               role="button"
               tabIndex={-1}
               data-nav
               onClick={() => void chrome.tabGroups.update(b.group.id, { collapsed: !b.group.collapsed })}
+              // 見出しの上側＝グループの手前（グループの外）、それ以外＝グループの先頭に入れる
+              onDragOver={(e) => {
+                if (draggedTabOver() === null) return;
+                e.preventDefault();
+                if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+                const pos = dropPositionFor(e, e.currentTarget as HTMLElement, true);
+                markDrop(`g${b.group.id}`, pos === 'before' ? 'before' : 'into');
+              }}
+              onDragLeave={(e) => clearDrop(e, `g${b.group.id}`)}
+              onDrop={(e) => {
+                const dragId = draggedTabOver();
+                setDrop(null);
+                if (dragId === null) return;
+                e.preventDefault();
+                const into = dropPositionFor(e, e.currentTarget as HTMLElement, true) !== 'before';
+                // 基準はグループの先頭のタブ（自分が先頭なら、その次）
+                const first = b.tabs.find((t) => t.id !== undefined && t.id !== dragId);
+                if (first?.id !== undefined) runMove(moveTab(dragId, first.id, 'before', into));
+                else if (!into) runMove(chrome.tabs.ungroup(dragId));
+              }}
             >
               <Chevron />
               <span class="title">{b.group.title || 'Untitled group'}</span>
