@@ -65,6 +65,14 @@ export async function openMeetPipBeforeLeaving(windowId: number | undefined, goi
   }
 }
 
+/**
+ * Meet を見ていないときに、裏にある Meet のタブの小窓を開き始める。クリックの処理の最初に呼ぶこと。
+ * （他のアプリのリンクで新しいタブが開いたときなど、離れる前に開けなかった場合のため）
+ */
+export function openMeetPip(tabId: number): Promise<string> {
+  return run(tabId, 'open');
+}
+
 /** 開き始めた小窓が実際に出たか。ページ側の経過を文字列で返す。 */
 export function meetPipStatus(tabId: number): Promise<string> {
   return run(tabId, 'status');

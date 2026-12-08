@@ -1,4 +1,4 @@
-import { meetPipStatus, openMeetPipBeforeLeaving } from '@shared/pip';
+import { meetPipStatus, openMeetPip, openMeetPipBeforeLeaving } from '@shared/pip';
 
 /**
  * タブを切り替える・新しく開く操作の最初に呼ぶ。いま Meet を見ていれば小窓を開き始めてから先へ進む。
@@ -8,8 +8,22 @@ import { meetPipStatus, openMeetPipBeforeLeaving } from '@shared/pip';
 export async function leaveViaPip(windowId: number | undefined, goingToTabId?: number): Promise<void> {
   const { tabId, result } = await openMeetPipBeforeLeaving(windowId, goingToTabId);
   if (tabId === undefined || result === 'already') return;
+  followUp(tabId, result);
+}
+
+/**
+ * 裏にある Meet のタブの小窓を、パネルのボタンから開く。クリックの処理の最初に呼ぶこと。
+ * 経過は離れるときと同じように残す。
+ */
+export async function openPipFromPanel(tabId: number): Promise<void> {
+  const result = await openMeetPip(tabId);
+  if (result !== 'already') followUp(tabId, `panel-button ${result}`);
+}
+
+/** 開き始めた小窓が実際に出たかを少し後で確かめて、記録に残す。 */
+function followUp(tabId: number, result: string): void {
   // 拡張を更新した直後の Meet タブでは受け口がまだ無い。タブを再読み込みすれば直る。パネルには出さない
-  if (result === 'not-loaded') return console.warn('[engawa] meet pip: not loaded. Reload the Meet tab once to enable it');
+  if (result.endsWith('not-loaded')) return console.warn('[engawa] meet pip: not loaded. Reload the Meet tab once to enable it');
   setTimeout(() => {
     void meetPipStatus(tabId).then((status) => {
       // 経過はコンソールにだけ残す。開けなかったときもパネルには出さない

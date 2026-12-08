@@ -398,6 +398,38 @@
     true,
   );
 
+  // Meet の中のリンク（チャットなど）を押して新しいタブへ移るとき。
+  // 小窓を開く命令は本物の操作の直後にしか通らず、新しいタブを開くのも同じ権利を使う。
+  // 押し下げ（mousedown）の権利で小窓を開き、離したとき（mouseup）の権利はリンクに残す。
+  // 離れない押し方（⌘ / Ctrl / Shift / 中ボタン＝裏で開く）や、同じタブで開くリンクでは何もしない。
+  window.addEventListener(
+    'mousedown',
+    (e) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = e.target instanceof Element ? e.target.closest('a[href]') : null;
+      if (!link || link.target !== '_blank' || !/^https?:/.test(link.href)) return;
+      if (isOpen() || attempting) return;
+      window.__engawaPip.open();
+      // 押したままリンクの外へずらして離したら、タブは開かない。そのときは小窓を戻す
+      let clicked = false;
+      const onClick = (c) => {
+        if (c.target instanceof Node && link.contains(c.target)) clicked = true;
+      };
+      window.addEventListener('click', onClick, true);
+      window.addEventListener(
+        'mouseup',
+        () => {
+          setTimeout(() => {
+            window.removeEventListener('click', onClick, true);
+            if (!clicked) window.__engawaPip.close();
+          }, 100);
+        },
+        { capture: true, once: true },
+      );
+    },
+    true,
+  );
+
   window.__engawaPip = {
     // すぐ戻る（'already' / 'started'）。結果は少し後で status() に聞く
     open() {

@@ -5,6 +5,7 @@ import { send } from '@shared/messages';
 import { normalizeUrl } from '@shared/url';
 import { installPointerDrag, setOutsideDropHandler, setOutsideHoverHandler } from './lib/dnd';
 import { ZoomBadge } from './components/ZoomBadge';
+import { MeetPipButton } from './components/MeetPipButton';
 import { NEW_FOLDER_EVENT, NOTICE_EVENT } from './lib/notice';
 import { probeVivaldiTiling, splitTabs, verticalSplitPossible, type SplitSide } from './lib/split';
 import { installKeyboard } from './lib/keyboard';
@@ -169,6 +170,7 @@ export function App() {
     <div class="app">
       <SearchBox value={query} onChange={setQuery} inputRef={searchRef} />
       <main class="scroll">
+        <MeetPipButton />
         {splitError && (
           <div class="empty-note split-error" role="status" onClick={() => setSplitError(null)}>
             {splitError}

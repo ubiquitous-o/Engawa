@@ -1089,3 +1089,23 @@ input {
     animation: none;
   }
 }
+
+/* ---------- Meet の小窓を出すボタン ---------- */
+.meet-pip-btn {
+  display: block;
+  width: calc(100% - 12px);
+  margin: 2px 6px 6px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--t);
+}
+.meet-pip-btn:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}

@@ -115,6 +115,8 @@ Chrome pops Meet out into a picture-in-picture window when you leave its tab and
 - Returning to the Meet tab closes it (however you return)
 - The window's size is remembered and reused the next time it opens (Meet otherwise resets it to its small default). Its position is remembered too: right after it opens, the extension puts the window back where it was, at the same size (a page cannot set the position itself; this also keeps the size right on another monitor)
 - Switching with Ctrl+Tab / Ctrl+Shift+Tab opens it too, as long as focus is in the Meet page or in the Engawa panel (the key press reaches them; verified in Vivaldi. Chrome does not pass this key to pages, so it has no effect there)
+- Left-clicking a link inside Meet (in the chat, for example) that opens a new tab opens the window too. Clicks that open in the background (with ⌘ / Ctrl / Shift, or the middle button) do not
+- When a Meet call sits in a background tab with no window open, a "Show Meet mini window" button appears at the top of the panel. Press it when the window could not open by itself, for example after a link in another app opened a new tab
 - Opening the window needs a real user action, so clicking Vivaldi's own tab bar, or using a shortcut while focus is in the address bar, does not open it
 - This uses the `scripting` permission and access to `meet.google.com`; no other site is touched
 - After updating the extension, reload any open Meet tab once
@@ -126,8 +128,9 @@ Each attempt to open the window leaves one line, shown at the bottom of the opti
 **When a line is written**
 
 - When you are on the Meet tab and switch to (or open) another tab from the Engawa panel. Ctrl+Tab with focus in the panel counts too
+- When you press the "Show Meet mini window" button in the panel (the line starts with `panel-button`)
 - One line per attempt, written 4 seconds after the switch
-- Not written: when you are not on Meet, when the window is already open, when you press Ctrl+Tab with focus in the Meet page (the window opens, but the panel is not involved), or when you switch by any means other than Engawa
+- Not written: when you are not on Meet, when the window is already open, when you press Ctrl+Tab with focus in the Meet page or click a link inside Meet (the window opens, but the panel is not involved), or when you switch by any means other than Engawa
 
 **Where and how much**
 
